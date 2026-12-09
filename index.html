@@ -1,0 +1,225 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>日文語音學習</title>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #f1f5f9;
+  text-align: center;
+  padding: 30px 15px;
+  color: #334155;
+}
+.card {
+  background: white;
+  max-width: 650px;
+  margin: auto;
+  padding: 30px 20px;
+  border-radius: 20px;
+  box-shadow: 0 5px 20px #00000015;
+}
+#sentence {
+  font-size: 32px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+button {
+  font-size: 18px;
+  padding: 15px 22px;
+  margin: 6px;
+  border: none;
+  border-radius: 12px;
+  color: white;
+  cursor: pointer;
+}
+.normal { background: #2563eb; }
+.slow { background: #16a34a; }
+.custom { background: #7c3aed; }
+.stop { background: #64748b; }
+select {
+  max-width: 100%;
+  padding: 10px;
+  margin: 10px;
+}
+input[type="range"] {
+  width: 80%;
+}
+#status {
+  font-size: 14px;
+  color: #64748b;
+}
+</style>
+</head>
+
+<body>
+
+<div class="card">
+
+<h1>🇯🇵 日文語音學習</h1>
+
+<p id="sentence"></p>
+
+<label for="voice">選擇日文語音</label>
+<br>
+<select id="voice"></select>
+
+<div>
+  <button class="normal" onclick="speak(1)">
+    🔊 正常發音
+  </button>
+
+  <button class="slow" onclick="speak(0.75)">
+    🐢 慢速發音
+  </button>
+</div>
+
+<hr>
+
+<p>
+  自訂語速：
+  <strong id="rateValue">0.75</strong> 倍
+</p>
+
+<input type="range"
+       id="rate"
+       min="0.5"
+       max="1.5"
+       step="0.05"
+       value="0.75"
+       oninput="updateRate()">
+
+<div>
+  <button class="custom" onclick="playCustom()">
+    ▶ 自訂語速播放
+  </button>
+
+  <button class="stop" onclick="stopSpeech()">
+    ⏹ 停止
+  </button>
+</div>
+
+<p id="status"></p>
+
+</div>
+
+<script>
+
+const params = new URLSearchParams(location.search);
+
+const sentence =
+  params.get("text") || "おはようございます";
+
+document.getElementById("sentence").textContent =
+  sentence;
+
+const voiceSelect = document.getElementById("voice");
+const status = document.getElementById("status");
+const rateInput = document.getElementById("rate");
+
+let japaneseVoices = [];
+
+const urlRate = Number(params.get("rate"));
+
+if (urlRate >= 0.5 && urlRate <= 1.5) {
+  rateInput.value = urlRate;
+}
+
+function updateRate() {
+  document.getElementById("rateValue").textContent =
+    Number(rateInput.value).toFixed(2);
+}
+
+updateRate();
+
+function loadVoices() {
+
+  japaneseVoices = speechSynthesis.getVoices()
+    .filter(v => v.lang.toLowerCase().startsWith("ja"));
+
+  voiceSelect.replaceChildren();
+
+  japaneseVoices.forEach((voice, index) => {
+
+    const option = document.createElement("option");
+
+    option.value = index;
+    option.textContent = voice.name;
+
+    voiceSelect.appendChild(option);
+
+  });
+
+  status.textContent = japaneseVoices.length
+    ? "請選擇語音並點擊播放"
+    : "尚未找到日文語音，請檢查系統設定";
+
+}
+
+function speak(rate) {
+
+  if (!("speechSynthesis" in window)) {
+    status.textContent = "此瀏覽器不支援語音合成";
+    return;
+  }
+
+  speechSynthesis.cancel();
+
+  const utterance =
+    new SpeechSynthesisUtterance(sentence);
+
+  utterance.lang = "ja-JP";
+  utterance.rate = rate;
+  utterance.pitch = 1;
+  utterance.volume = 1;
+
+  if (japaneseVoices.length) {
+    utterance.voice =
+      japaneseVoices[Number(voiceSelect.value)];
+  }
+
+  utterance.onstart = () => {
+    status.textContent = "播放中：" + rate + " 倍";
+  };
+
+  utterance.onend = () => {
+    status.textContent = "播放完成";
+  };
+
+  utterance.onerror = (event) => {
+    if (event.error !== "interrupted" &&
+        event.error !== "canceled") {
+      status.textContent =
+        "播放失敗：" + event.error;
+    }
+  };
+
+  speechSynthesis.speak(utterance);
+
+}
+
+function playCustom() {
+  speak(Number(rateInput.value));
+}
+
+function stopSpeech() {
+  if ("speechSynthesis" in window) {
+    speechSynthesis.cancel();
+  }
+  status.textContent = "已停止";
+}
+
+if ("speechSynthesis" in window) {
+  loadVoices();
+  speechSynthesis.onvoiceschanged = loadVoices;
+} else {
+  status.textContent = "此瀏覽器不支援語音合成";
+}
+
+</script>
+
+</body>
+</html>
